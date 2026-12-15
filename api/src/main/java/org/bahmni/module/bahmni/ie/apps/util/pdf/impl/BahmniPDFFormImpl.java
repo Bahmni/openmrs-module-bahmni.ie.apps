@@ -8,6 +8,7 @@ import org.apache.log4j.Logger;
 import org.bahmni.module.bahmni.ie.apps.config.PdfFormConfig;
 import org.bahmni.module.bahmni.ie.apps.util.json.impl.ParserImpl;
 import org.bahmni.module.bahmni.ie.apps.util.pdf.BahmniPDFForm;
+import org.bahmni.module.bahmni.ie.apps.util.pdf.PdfFonts;
 import org.xhtmlrenderer.pdf.DefaultPDFCreationListener;
 import org.xhtmlrenderer.pdf.ITextRenderer;
 
@@ -52,6 +53,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         });
 
         try {
+            PdfFonts.registerFonts(renderer);
             renderer.setDocumentFromString(wrapAsXhtml(html));
             renderer.layout();
             try (OutputStream outputStream = new FileOutputStream(filename)) {
@@ -69,7 +71,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
 
     private String wrapAsXhtml(String bodyHtml) {
         return "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"/>" +
-                "<style>@page { size: A4; margin: 36pt; }</style></head><body>" + bodyHtml + "</body></html>";
+                "<style>@page { size: A4; margin: 36pt; } " + PdfFonts.DEFAULT_FONT_CSS + "</style></head><body>" + bodyHtml + "</body></html>";
     }
 
     private String createDirsAndGetFilePath() throws IOException {
@@ -285,10 +287,12 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         if (text == null) {
             return "";
         }
-        return text.replace("&", "&amp;")
+        String xmlEscaped = text.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&apos;");
+        // tagging has to follow the escaping, the markup it adds must not be escaped
+        return PdfFonts.tagScripts(xmlEscaped);
     }
 }
