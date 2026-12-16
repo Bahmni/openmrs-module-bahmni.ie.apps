@@ -27,6 +27,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -146,7 +147,10 @@ public class BahmniFormTranslationServiceImpl extends BaseOpenmrsService impleme
 
 	private File translationFileFor(FormTranslation translation) {
 		String formUuid = translation.getFormUuid();
-		File translationFile = new File(getFileName(formUuid));
+		if (formService.getFormByUuid(formUuid) == null) {
+			throw new APIException("Invalid Parameters");
+		}
+		File translationFile = inTranslationsDirectory(getFileName(formUuid));
 		translationFile.getParentFile().mkdirs();
 		return translationFile;
 	}
@@ -218,6 +222,22 @@ public class BahmniFormTranslationServiceImpl extends BaseOpenmrsService impleme
 		return new ArrayList<>(translations);
 	}
 
+	private File inTranslationsDirectory(String path) {
+		String directory = Context.getAdministrationService()
+				.getGlobalProperty("bahmni.formTranslations.directory", DEFAULT_FORM_TRANSLATIONS_PATH);
+		try {
+			Path base = new File(directory).getCanonicalFile().toPath();
+			File file = new File(path);
+			if (!file.getCanonicalFile().toPath().startsWith(base)) {
+				throw new APIException("Invalid Parameters");
+			}
+			return file;
+		}
+		catch (IOException e) {
+			throw new APIException(e.getMessage(), e);
+		}
+	}
+
 	private String getFileName(String formUuid) {
 		String fromTranslationsPath = Context.getAdministrationService()
 				.getGlobalProperty("bahmni.formTranslations.directory", DEFAULT_FORM_TRANSLATIONS_PATH);
@@ -227,13 +247,13 @@ public class BahmniFormTranslationServiceImpl extends BaseOpenmrsService impleme
 	private File translationFileFor(String formName, String formVersion, String formUuid) {
 		File file = null;
 		if (isNotEmpty(formUuid))
-			file = new File(getFileName(formUuid));
+			file = inTranslationsDirectory(getFileName(formUuid));
 		if (file == null || !file.exists()) {
-			file = new File(getFileName(formName, formVersion));
+			file = inTranslationsDirectory(getFileName(formName, formVersion));
 		}
         if (file == null || !file.exists()) {
             String normalizedFileName = BahmniFormUtils.normalizeFileName(formName);
-            file = new File(getFileName(normalizedFileName, formVersion));
+            file = inTranslationsDirectory(getFileName(normalizedFileName, formVersion));
         }
 		return file;
 	}

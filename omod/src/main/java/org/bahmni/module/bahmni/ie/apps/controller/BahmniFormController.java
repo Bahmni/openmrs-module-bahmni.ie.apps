@@ -6,6 +6,7 @@ import org.bahmni.module.bahmni.ie.apps.service.BahmniFormService;
 import org.bahmni.module.bahmni.ie.apps.service.BahmniFormTranslationService;
 import org.openmrs.Form;
 import org.openmrs.api.APIException;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,8 @@ import java.util.List;
 
 @Controller
 public class BahmniFormController extends BaseRestController {
+
+    static final String MANAGE_FORMS = "Manage Forms";
 
     private final String baseUrl = "/rest/" + RestConstants.VERSION_1 + "/bahmniie/form";
 
@@ -41,9 +44,14 @@ public class BahmniFormController extends BaseRestController {
     }
     @RequestMapping(value = baseUrl + "/saveTranslation", method = RequestMethod.POST)
     @ResponseBody
-    public List<FormTranslation> FormTranslation(@RequestBody List<FormTranslation> formTranslations) {
-
-        return bahmniFormTranslationService.saveFormTranslation(formTranslations);
+    public ResponseEntity<List<FormTranslation>> FormTranslation(@RequestBody List<FormTranslation> formTranslations) {
+        if (!Context.isAuthenticated()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
+        if (!Context.hasPrivilege(MANAGE_FORMS)) {
+            return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+        }
+        return new ResponseEntity<>(bahmniFormTranslationService.saveFormTranslation(formTranslations), HttpStatus.OK);
     }
 
     @RequestMapping(value = baseUrl + "/translations", method = RequestMethod.GET)
@@ -130,8 +138,14 @@ public class BahmniFormController extends BaseRestController {
     }
     @RequestMapping(value = baseUrl + "/saveFormPrivileges", method = RequestMethod.POST)
     @ResponseBody
-    public List<FormPrivilege> saveFormPrivileges(@RequestBody List<FormPrivilege> formPrivileges) {
-        return bahmniFormPrivilegesService.saveFormPrivileges(formPrivileges);
+    public ResponseEntity<List<FormPrivilege>> saveFormPrivileges(@RequestBody List<FormPrivilege> formPrivileges) {
+        if (!Context.isAuthenticated()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
+        if (!Context.hasPrivilege(MANAGE_FORMS)) {
+            return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+        }
+        return new ResponseEntity<>(bahmniFormPrivilegesService.saveFormPrivileges(formPrivileges), HttpStatus.OK);
     }
     @RequestMapping(value = baseUrl + "/getFormPrivilegesFromUuid", method = RequestMethod.GET)
     @ResponseBody

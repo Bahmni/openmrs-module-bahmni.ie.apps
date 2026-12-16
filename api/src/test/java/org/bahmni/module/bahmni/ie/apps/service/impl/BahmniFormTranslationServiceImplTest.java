@@ -46,6 +46,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Matchers.anyString;
 import static org.mockito.Matchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -70,11 +71,71 @@ public class BahmniFormTranslationServiceImplTest {
 	public void setUp() throws Exception {
 		PowerMockito.mockStatic(Context.class);
 		when(Context.getAdministrationService()).thenReturn(administrationService);
+		when(formService.getFormByUuid(anyString())).thenReturn(new Form());
+	}
+
+	@Test
+	public void shouldNotSaveTranslationsForAFormUuidThatIsNotAKnownForm() throws Exception {
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
+		String tempTranslationsPath = createTempFolder();
+		when(formService.getFormByUuid("unknown-form-uuid")).thenReturn(null);
+		FormTranslation formTranslation = createFormTranslation("en", "unknown-form-uuid");
+		formTranslation.setFormName("test_form");
+		formTranslation.setVersion("1");
+		expectedException.expect(APIException.class);
+		expectedException.expectMessage("Invalid Parameters");
+
+		try {
+			bahmniFormTranslationService.saveFormTranslation(new ArrayList<>(Collections.singletonList(formTranslation)));
+		}
+		finally {
+			assertFalse(new File(tempTranslationsPath, "unknown-form-uuid.json").exists());
+		}
+	}
+
+	@Test
+	public void shouldNotWriteTranslationsOutsideTheTranslationsDirectory() throws Exception {
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
+		String tempTranslationsPath = createTempFolder();
+		File outside = new File(new File(tempTranslationsPath).getParentFile(), "vt_outside_canary.json");
+		outside.delete();
+		FormTranslation formTranslation = createFormTranslation("en", "../vt_outside_canary");
+		formTranslation.setFormName("test_form");
+		formTranslation.setVersion("1");
+
+		try {
+			bahmniFormTranslationService.saveFormTranslation(new ArrayList<>(Collections.singletonList(formTranslation)));
+			org.junit.Assert.fail("expected APIException");
+		}
+		catch (APIException expected) {
+			assertEquals("Invalid Parameters", expected.getMessage());
+		}
+
+		assertFalse(outside.exists());
+	}
+
+	@Test
+	public void shouldNotReadTranslationFilesOutsideTheTranslationsDirectory() throws Exception {
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
+		String tempTranslationsPath = createTempFolder();
+		File outside = new File(new File(tempTranslationsPath).getParentFile(), "vt_outside_read_1.json");
+		FileUtils.writeStringToFile(outside, "{\"en\":{\"concepts\":{},\"labels\":{}}}");
+
+		try {
+			bahmniFormTranslationService.getFormTranslations("../vt_outside_read", "1", "en", "");
+			org.junit.Assert.fail("expected APIException");
+		}
+		catch (APIException expected) {
+			assertEquals("Invalid Parameters", expected.getMessage());
+		}
+		finally {
+			outside.delete();
+		}
 	}
 
 	@Test
 	public void shouldFetchTranslationsForGivenLocaleWhenTranslationFileNameIsFormName() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"TEMPERATURE_1_DESC\":\"Temperature\"},\"labels\":{\"LABEL_2\":\"Vitals\"}}"
@@ -92,7 +153,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldFetchTranslationsForGivenLocaleWhenTranslationFileNameIsFormUUID() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/form_uuid.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"TEMPERATURE_1_DESC\":\"Temperature\"},\"labels\":{\"LABEL_2\":\"Vitals\"}}"
@@ -110,7 +171,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldFetchAllTranslationsIfNoLocaleGiven() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"TEMPERATURE_1_DESC\":\"Temperature\"},\"labels\":{\"LABEL_2\":\"Vitals\"}}"
@@ -124,7 +185,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldThrowAPIExceptionIfTranslationFileIsNotPresentForGivenFormNameAndVersionOrFormUUID() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		setTranslationPath("/var/www/blah/blah");
 		expectedException.expect(APIException.class);
 		expectedException.expectMessage("Unable to find translation file for test_form_v1");
@@ -133,7 +194,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldSaveTranslationsOfGivenForm() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 		FormTranslation formTranslationEn = createFormTranslation("en",  "test_form");
 		FormTranslation formTranslationFr = createFormTranslation("fr", "test_form");
@@ -150,7 +211,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldThrowAPIExceptionIfFormUUIDIsNotPresentDuringSave() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		createTempFolder();
 		FormTranslation formTranslation = createFormTranslation("en", null);
 		expectedException.expect(APIException.class);
@@ -160,7 +221,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldThrowAPIExceptionIfItUnableToSaveTranslations() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		FormTranslation formTranslation = createFormTranslation("en",  "test_form");
 		setTranslationPath("/var/www/blah/blah");
 		expectedException.expect(APIException.class);
@@ -171,7 +232,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldThrowAPIExceptionIfLocaleIsNotPresent() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		createTempFolder();
 		FormTranslation formTranslation = createFormTranslation(null, "test_form");
 		expectedException.expect(APIException.class);
@@ -182,7 +243,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldGenerateTranslationsForGivenLocaleWithTranslationFileNameAsFromName() throws Exception {
 		setupConceptMocks("en");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -209,7 +270,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldGenerateTranslationsForGivenLocaleWithTranslationFileNameAsFromUuid() throws Exception {
 		setupConceptMocks("en");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/formUuid.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -236,7 +297,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldPutTranslationKeysAsTranslatedValueIfNoTranslationAvailableForGivenLocale() throws Exception {
 		setupConceptMocks("en");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -262,7 +323,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldAddTranslationsForDefaultLocale() throws Exception {
 		setupConceptMocks("fr");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"fr\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -290,7 +351,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldAddAlreadySavedTranslationsForGivenLocale() throws Exception {
 		setupConceptMocks("en");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"fr\":{\"concepts\":{\"TEMPERATURE_1\":\"Translated Temperature\",\"" +
@@ -318,7 +379,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldAddAlreadySavedTranslationsForDefaultLocale() throws Exception {
 		setupConceptMocks("fr");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"fr\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -346,7 +407,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldNotAddKeysAsValueForConceptIfAtLeastOneTranslationForConceptNameFound() throws Exception {
 		setupConceptMocks("pt");
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"pt\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -374,7 +435,7 @@ public class BahmniFormTranslationServiceImplTest {
 	public void shouldSetKeyAsValueIfConceptIsNotPresentForGivenLocale() throws Exception {
 		setupConceptMocks("en");
 		when(conceptService.getConceptsByName("TEMPERATURE")).thenReturn(new ArrayList<>());
-		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationServiceImpl bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String translationFilePath = createTempFolder() + "/test_form_1.json";
 		String translationJson =
 				"{\"en\":{\"concepts\":{\"TEMPERATURE_1\":\"Temperature\",\"" +
@@ -391,7 +452,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldPersistOldVersionLocaleTranslationsToNewVersionWhenOldVersionTranslationFileNameIsFormName() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String prevVersionTranslationsPath = tempTranslationsPath + "/test_form_1.json";
@@ -416,7 +477,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldPersistOldVersionLocaleTranslationsToNewVersionWhenOldVersionTranslationFileNameIsFormUUID() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String referenceFormUuid = "prev-uuid";
@@ -443,7 +504,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldReturnTranslationsInNewVersionWhenTheReferenceFormTranslationFileIsNotFound() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String referenceFormUuid = "prev-uuid";
@@ -466,7 +527,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldPersistApplicableOldVersionLocaleTranslationsToNewVersion() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String prevVersionTranslationsPath = tempTranslationsPath + "/test_form_1.json";
@@ -488,7 +549,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldGetNewConceptsTranslations() throws IllegalAccessException, NoSuchFieldException, IOException {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String prevVersionTranslationsPath = tempTranslationsPath + "/test_form_1.json";
@@ -511,7 +572,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldUpdateNewVersionLocaleTranslationsWithKey() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String prevVersionTranslationsPath = tempTranslationsPath + "/test_form_1.json";
@@ -539,7 +600,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldUpdateNewVersionLocaleTranslationsWithKeyFromOldVersion() throws Exception {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String oldVersionTranslationsPath = tempTranslationsPath + "/test_form_2.json";
@@ -573,7 +634,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldSetEmptyTranslationsForConceptsWhenFormDoesnotHaveConcepts()
 			throws IllegalAccessException, NoSuchFieldException, IOException {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String prevVersionTranslationsPath = tempTranslationsPath + "/form_name_2.json";
@@ -598,7 +659,7 @@ public class BahmniFormTranslationServiceImplTest {
 	@Test
 	public void shouldGetNormalTranslationsWhenPreviousVersionDoesnotHaveTranslations()
 			throws IllegalAccessException, NoSuchFieldException, IOException {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String prevVersionTranslationsPath = tempTranslationsPath + "/test_form_2.json";
@@ -617,7 +678,7 @@ public class BahmniFormTranslationServiceImplTest {
 
 	@Test
 	public void shouldCopyTranslationsFromImportedForm() throws IllegalAccessException, NoSuchFieldException, IOException {
-		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl();
+		BahmniFormTranslationService bahmniFormTranslationService = new BahmniFormTranslationServiceImpl(formService);
 		String tempTranslationsPath = createTempFolder();
 
 		String importedTranslationsPath = tempTranslationsPath + "/test_form_1.json";

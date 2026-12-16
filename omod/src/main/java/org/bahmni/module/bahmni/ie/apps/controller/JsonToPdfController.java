@@ -5,7 +5,9 @@ import org.apache.log4j.Logger;
 import org.bahmni.module.bahmni.ie.apps.util.json.impl.ParserImpl;
 import org.bahmni.module.bahmni.ie.apps.util.pdf.impl.BahmniPDFFormImpl;
 import org.json.JSONObject;
+import org.openmrs.api.context.Context;
 import org.openmrs.module.webservices.rest.web.RestConstants;
+import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Controller
-public class JsonToPdfController {
+public class JsonToPdfController extends BaseRestController {
     private final String baseUrl = "/rest/" + RestConstants.VERSION_1 + "/bahmniie/form";
     private Logger logger = Logger.getLogger(JsonToPdfController.class);
 
@@ -31,6 +33,9 @@ public class JsonToPdfController {
     @RequestMapping(value = baseUrl + "/jsonToPdf", method = RequestMethod.POST)
     @ResponseBody
     public ResponseEntity<Map<String, String>> convert(@RequestBody String string) {
+        if (!Context.isAuthenticated()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
         try {
             JSONObject jsonFile = new JSONObject(string);
             BahmniPDFFormImpl bahmniPDFForm = new BahmniPDFFormImpl();
