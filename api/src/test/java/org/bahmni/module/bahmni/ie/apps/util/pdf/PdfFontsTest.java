@@ -5,13 +5,17 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.Assert.fail;
 
 public class PdfFontsTest {
     private static final String[] BUNDLED_FONTS = {
@@ -50,6 +54,21 @@ public class PdfFontsTest {
             boolean trueTypeOutlines = magic.equals("\u0000\u0001\u0000\u0000");
             boolean appleTrueType = magic.equals("true");
             assertThat(font + " starts with a TrueType header", trueTypeOutlines || appleTrueType, is(true));
+        }
+    }
+
+    @Test
+    public void fontUrlFailsFastWhenABundledFontFileIsMissingFromTheClasspath() throws Exception {
+        // a font missing from FONT_FILES / the classpath is a packaging defect, not a recoverable runtime
+        // condition, so it must fail loudly with an unchecked exception rather than a swallowable IOException
+        Method fontUrl = PdfFonts.class.getDeclaredMethod("fontUrl", String.class);
+        fontUrl.setAccessible(true);
+        try {
+            fontUrl.invoke(null, "NoSuchFont-Regular.ttf");
+            fail("expected an IllegalStateException");
+        } catch (InvocationTargetException e) {
+            assertThat(e.getCause(), instanceOf(IllegalStateException.class));
+            assertThat(e.getCause().getMessage(), containsString("NoSuchFont-Regular.ttf"));
         }
     }
 

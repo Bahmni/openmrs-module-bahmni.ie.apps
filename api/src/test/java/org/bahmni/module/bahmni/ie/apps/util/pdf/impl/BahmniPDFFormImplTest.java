@@ -192,6 +192,11 @@ public class BahmniPDFFormImplTest {
     /**
      * Fonts referenced by the resources of page 1: base font name (without the subset prefix) to whether the
      * font program is embedded. Looks through Type0 fonts to their descendant font.
+     * <p>
+     * Embedding is checked only via {@code FONTFILE2} (a TrueType program), which is correct for all four fonts
+     * bundled today ({@code PdfFonts.FONT_FILES} are all {@code .ttf}). A future non-TrueType bundled font (which
+     * would carry its program in {@code FONTFILE} or {@code FONTFILE3} instead) would show as not embedded here
+     * even if it were; widen this check if that ever happens.
      */
     private Map<String, Boolean> fontsOfFirstPage(String filename) throws IOException {
         PdfReader reader = new PdfReader(filename);
@@ -242,6 +247,33 @@ public class BahmniPDFFormImplTest {
         assertThat(textFromPage, containsString(HINDI_PATIENT_NAME));
         assertThat(textFromPage, containsString(HINDI_WEIGHT));
         assertThat(textFromPage, containsString(HINDI_OPTION));
+    }
+
+    @Test
+    public void shouldRenderHindiLabelOnADateField() throws IOException {
+        bahmniPDFForm.addDateField(HINDI_PATIENT_NAME);
+        String filename = bahmniPDFForm.create();
+
+        assertThat(textOfFirstPage(filename), containsString(HINDI_PATIENT_NAME));
+    }
+
+    @Test
+    public void shouldRenderHindiLabelOnADateTimeField() throws IOException {
+        bahmniPDFForm.addDateTimeField(HINDI_PATIENT_NAME);
+        String filename = bahmniPDFForm.create();
+
+        assertThat(textOfFirstPage(filename), containsString(HINDI_PATIENT_NAME));
+    }
+
+    @Test
+    public void shouldRenderHindiLabelOnABooleanField() throws IOException {
+        bahmniPDFForm.addBooleanField(HINDI_PATIENT_NAME);
+        String filename = bahmniPDFForm.create();
+
+        String textFromPage = textOfFirstPage(filename);
+        assertThat(textFromPage, containsString(HINDI_PATIENT_NAME));
+        assertThat(textFromPage, containsString("Yes"));
+        assertThat(textFromPage, containsString("No"));
     }
 
     @Test

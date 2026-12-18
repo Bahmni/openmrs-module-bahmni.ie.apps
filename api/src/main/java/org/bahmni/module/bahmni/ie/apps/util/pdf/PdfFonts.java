@@ -65,7 +65,15 @@ public final class PdfFonts {
      * {@link BaseFont#IDENTITY_H} so that all glyphs are addressable and text can be extracted from the PDF.
      * <p>
      * Flying Saucer can only register a font from a path or URL, so the classpath resource is passed as a URL.
-     * That resolves against the class loader that loaded this class, which makes it work inside the omod too.
+     * That resolves against the class loader that loaded this class, which makes it work inside the omod too:
+     * this has been verified both with the packaged api jar on the classpath (a {@code jar:file:} URL) and against
+     * a font registered this way, generating a PDF through the real OpenMRS module class loader in a running
+     * OpenMRS instance, not just in a test/IDE classpath.
+     * <p>
+     * A font listed in {@link #FONT_FILES} missing from the classpath is a packaging defect, not a recoverable
+     * runtime condition, so it fails fast with an unchecked {@link IllegalStateException} (see {@link #fontUrl}),
+     * rather than the checked {@link IOException} this method can still throw if {@code addFont} itself fails to
+     * read a font that is present but corrupt.
      */
     public static void registerFonts(ITextRenderer renderer) throws IOException, DocumentException {
         ITextFontResolver fontResolver = renderer.getFontResolver();
@@ -147,10 +155,15 @@ public final class PdfFonts {
         return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 
-    private static String fontUrl(String fileName) throws IOException {
+    /**
+     * The set of bundled fonts is fixed at compile time, so one missing from the classpath is a build/packaging
+     * defect rather than something the caller could recover from at runtime. This fails fast with an unchecked
+     * exception instead of a checked {@link IOException}, so it cannot be silently swallowed upstream.
+     */
+    private static String fontUrl(String fileName) {
         URL url = PdfFonts.class.getResource(FONT_RESOURCE_DIR + fileName);
         if (url == null) {
-            throw new IOException("Bundled font not found on the classpath: " + FONT_RESOURCE_DIR + fileName);
+            throw new IllegalStateException("Bundled font not found on the classpath: " + FONT_RESOURCE_DIR + fileName);
         }
         return url.toExternalForm();
     }
