@@ -96,6 +96,17 @@
 			<resource>
 				<directory>src/main/resources</directory>
 				<filtering>true</filtering>
+				<excludes>
+					<!-- binary fonts must not be filtered, filtering corrupts them -->
+					<exclude>fonts/**</exclude>
+				</excludes>
+			</resource>
+			<resource>
+				<directory>src/main/resources</directory>
+				<filtering>false</filtering>
+				<includes>
+					<include>fonts/**</include>
+				</includes>
 			</resource>
 		</resources>
 

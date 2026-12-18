@@ -8,6 +8,7 @@ import org.apache.log4j.Logger;
 import org.bahmni.module.bahmni.ie.apps.config.PdfFormConfig;
 import org.bahmni.module.bahmni.ie.apps.util.json.impl.ParserImpl;
 import org.bahmni.module.bahmni.ie.apps.util.pdf.BahmniPDFForm;
+import org.bahmni.module.bahmni.ie.apps.util.pdf.PdfFonts;
 import org.xhtmlrenderer.pdf.DefaultPDFCreationListener;
 import org.xhtmlrenderer.pdf.ITextRenderer;
 
@@ -23,6 +24,10 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
     private static final String DEFAULT_PDF_FOLDER_PATH = "/home/bahmni/pdf/";
     private static final String BAHMNI_FORM_PATH_PDF = "bahmni.pdf.directory";
     private static final String PDF_PRODUCER = "Bahmni PDF Form (OpenPDF/Flying Saucer)";
+    // Widened from 35% (the pre-OpenPDF-migration value) because Noto Sans' slightly wider average glyph
+    // metrics could wrap a long label (e.g. a date/time label with its "(dd/mm/yyyy)" suffix) that fit on one
+    // line in the old renderer. Every content column below is narrowed by the same amount to keep the row at 100%.
+    private static final int LABEL_COLUMN_WIDTH = 38;
 
     private String title;
     private final String filename;
@@ -52,11 +57,17 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         });
 
         try {
+            PdfFonts.registerFonts(renderer);
             renderer.setDocumentFromString(wrapAsXhtml(html));
             renderer.layout();
             try (OutputStream outputStream = new FileOutputStream(filename)) {
                 renderer.createPDF(outputStream);
             }
+        } catch (IOException e) {
+            // covers a font registration failure that is a genuine I/O problem (e.g. a corrupt bundled font);
+            // a missing bundled font file is a packaging defect and is instead an unchecked failure, see PdfFonts
+            logger.error("PDF generation failed for form " + title, e);
+            throw e;
         } catch (DocumentException e) {
             logger.error("PDF generation failed for form " + title, e);
             throw new IOException("PDF generation failed", e);
@@ -69,7 +80,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
 
     private String wrapAsXhtml(String bodyHtml) {
         return "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"/>" +
-                "<style>@page { size: A4; margin: 36pt; }</style></head><body>" + bodyHtml + "</body></html>";
+                "<style>@page { size: A4; margin: 36pt; } " + PdfFonts.DEFAULT_FONT_CSS + "</style></head><body>" + bodyHtml + "</body></html>";
     }
 
     private String createDirsAndGetFilePath() throws IOException {
@@ -85,7 +96,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
 
     private void addTitle() {
         if (title != null) {
-            html = "<center><h2>" + escape(title) + "</h2></center>" + html;
+            html = "<center><h2>" + escapeAndTagScripts(title) + "</h2></center>" + html;
         }
     }
 
@@ -96,7 +107,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
 
     @Override
     public void addLabel(String labelText) {
-        html += "<p>" + escape(labelText) + "</p>";
+        html += "<p>" + escapeAndTagScripts(labelText) + "</p>";
         html += addLineBreak();
     }
 
@@ -106,19 +117,19 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setMinimumWidth(60);
-        pdfFormConfig.setWidth(60);
+        pdfFormConfig.setMinimumWidth(57);
+        pdfFormConfig.setWidth(57);
         pdfFormConfig.setContentFieldBox(1, "ridge", "black");
         String contentColumnStyles = pdfFormConfig.getStyles();
 
 
-        String labelColumn = "<td " + labelColumnStyles + ">" + escape(textFieldLabel) + "</td>";
+        String labelColumn = "<td " + labelColumnStyles + ">" + escapeAndTagScripts(textFieldLabel) + "</td>";
         String emptyColumn = "<td " + emptyColumnStyles + "></td>";
         String contentColumn = "<td " + contentColumnStyles + "></td>";
 
@@ -135,14 +146,14 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(50);
-        pdfFormConfig.setMinimumWidth(50);
+        pdfFormConfig.setWidth(47);
+        pdfFormConfig.setMinimumWidth(47);
         pdfFormConfig.setContentFieldBox(1, "ridge", "black");
         String contentColumnStyles = pdfFormConfig.getStyles();
 
@@ -150,10 +161,10 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(10);
         String unitColumnStyles = pdfFormConfig.getStyles();
 
-        String labelColumn = "<td " + labelColumnStyles + ">" + escape(numericFieldLabel) + "</td>";
+        String labelColumn = "<td " + labelColumnStyles + ">" + escapeAndTagScripts(numericFieldLabel) + "</td>";
         String emptyColumn = "<td " + emptyColumnStyles + "></td>";
         String contentColumn = "<td " + contentColumnStyles + "></td>";
-        String unitColumn = "<td " + unitColumnStyles + ">" + escape(unit) + "</td>";
+        String unitColumn = "<td " + unitColumnStyles + ">" + escapeAndTagScripts(unit) + "</td>";
 
         html += "<table " + TableStyles + "><tr>" + labelColumn + emptyColumn + contentColumn + unitColumn + "</tr></table>";
         html += addLineBreak();
@@ -163,7 +174,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
 
     @Override
     public void beginSection(String sectionTitle) {
-        html += "<h4>" + escape(sectionTitle) + "</h4>";
+        html += "<h4>" + escapeAndTagScripts(sectionTitle) + "</h4>";
         html += "<table style=\"width: 100%; border: 1px solid black;\"><tr><td>";
         html += addLineBreak();
     }
@@ -180,17 +191,17 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(60);
-        pdfFormConfig.setMinimumWidth(60);
+        pdfFormConfig.setWidth(57);
+        pdfFormConfig.setMinimumWidth(57);
         String dateTimeBlankColumnLStyles = pdfFormConfig.getStyles();
 
-        String labelColumn = "<td " + labelColumnStyles + ">" + escape(dateTimeFieldLabel) +" (dd/mm/yyyy)"+ "</td>";
+        String labelColumn = "<td " + labelColumnStyles + ">" + escapeAndTagScripts(dateTimeFieldLabel) +" (dd/mm/yyyy)"+ "</td>";
         String emptyColumn = "<td " + emptyColumnStyles + "></td>";
         String dateTimeBlankColumn  = "<td "+dateTimeBlankColumnLStyles+">__/___/____ , __:__ AM/PM</td>";
 
@@ -204,17 +215,17 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(60);
-        pdfFormConfig.setMinimumWidth(60);
+        pdfFormConfig.setWidth(57);
+        pdfFormConfig.setMinimumWidth(57);
         String dateBlankColumnLStyles = pdfFormConfig.getStyles();
 
-        String labelColumn = "<td " + labelColumnStyles + ">" + escape(dateFieldLabel) +" (dd/mm/yyyy)"+ "</td>";
+        String labelColumn = "<td " + labelColumnStyles + ">" + escapeAndTagScripts(dateFieldLabel) +" (dd/mm/yyyy)"+ "</td>";
         String emptyColumn = "<td " + emptyColumnStyles + "></td>";
         String dateBlankColumn  = "<td "+dateBlankColumnLStyles+">__/___/____ </td>";
 
@@ -229,7 +240,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
@@ -239,7 +250,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setCheckBox(20, 20, 50, 1);
         String checkBoxStyle = pdfFormConfig.getStyles();
 
-        String labelColumn = "<td " + labelColumnStyles + ">" + escape(booleanFieldLabel) + "</td>";
+        String labelColumn = "<td " + labelColumnStyles + ">" + escapeAndTagScripts(booleanFieldLabel) + "</td>";
         String emptyColumn = "<td " + emptyColumnStyles + "></td>";
         String contentColumn = "<td " + checkBoxStyle + "> </td> <td>Yes</td> <td " + checkBoxStyle + "> </td> <td>No</td>";
 
@@ -255,7 +266,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
@@ -265,12 +276,12 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setCheckBox(20, 20, 50, 1);
         String checkBoxStyle = pdfFormConfig.getStyles();
 
-        String labelColumn = "<td " + labelColumnStyles + ">" + escape(codedFieldLabel) + "</td>";
+        String labelColumn = "<td " + labelColumnStyles + ">" + escapeAndTagScripts(codedFieldLabel) + "</td>";
         String emptyColumn = "<td " + emptyColumnStyles + "></td>";
 
         html += "<table " + TableStyles + "><tr>" + labelColumn + emptyColumn + "</tr>";
         for (int index = 0; index < codes.size(); index++) {
-            html += "<tr>" + emptyColumn + "<td " + checkBoxStyle + " ></td><td><label>" + escape(codes.get(index)) + "</label></td></tr>";
+            html += "<tr>" + emptyColumn + "<td " + checkBoxStyle + " ></td><td><label>" + escapeAndTagScripts(codes.get(index)) + "</label></td></tr>";
             html += "<tr>" + emptyColumn + "</tr>";
         }
         html += "</table>";
@@ -281,14 +292,21 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         return "<br/>";
     }
 
-    private static String escape(String text) {
+    /**
+     * XML-escapes {@code text} and then wraps each run that needs a non-default font (see {@link PdfFonts}) in a
+     * span naming that font family. Named for both things it does, since it is the single choke point every piece
+     * of user-supplied text (title, labels, field labels, units, section titles, coded options) goes through.
+     */
+    private static String escapeAndTagScripts(String text) {
         if (text == null) {
             return "";
         }
-        return text.replace("&", "&amp;")
+        String xmlEscaped = text.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&apos;");
+        // tagging has to follow the escaping, the markup it adds must not be escaped
+        return PdfFonts.tagScripts(xmlEscaped);
     }
 }
