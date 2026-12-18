@@ -24,6 +24,10 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
     private static final String DEFAULT_PDF_FOLDER_PATH = "/home/bahmni/pdf/";
     private static final String BAHMNI_FORM_PATH_PDF = "bahmni.pdf.directory";
     private static final String PDF_PRODUCER = "Bahmni PDF Form (OpenPDF/Flying Saucer)";
+    // Widened from 35% (the pre-OpenPDF-migration value) because Noto Sans' slightly wider average glyph
+    // metrics could wrap a long label (e.g. a date/time label with its "(dd/mm/yyyy)" suffix) that fit on one
+    // line in the old renderer. Every content column below is narrowed by the same amount to keep the row at 100%.
+    private static final int LABEL_COLUMN_WIDTH = 38;
 
     private String title;
     private final String filename;
@@ -108,14 +112,14 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setMinimumWidth(60);
-        pdfFormConfig.setWidth(60);
+        pdfFormConfig.setMinimumWidth(57);
+        pdfFormConfig.setWidth(57);
         pdfFormConfig.setContentFieldBox(1, "ridge", "black");
         String contentColumnStyles = pdfFormConfig.getStyles();
 
@@ -137,14 +141,14 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(50);
-        pdfFormConfig.setMinimumWidth(50);
+        pdfFormConfig.setWidth(47);
+        pdfFormConfig.setMinimumWidth(47);
         pdfFormConfig.setContentFieldBox(1, "ridge", "black");
         String contentColumnStyles = pdfFormConfig.getStyles();
 
@@ -182,14 +186,14 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(60);
-        pdfFormConfig.setMinimumWidth(60);
+        pdfFormConfig.setWidth(57);
+        pdfFormConfig.setMinimumWidth(57);
         String dateTimeBlankColumnLStyles = pdfFormConfig.getStyles();
 
         String labelColumn = "<td " + labelColumnStyles + ">" + escape(dateTimeFieldLabel) +" (dd/mm/yyyy)"+ "</td>";
@@ -206,14 +210,14 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
         String emptyColumnStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(60);
-        pdfFormConfig.setMinimumWidth(60);
+        pdfFormConfig.setWidth(57);
+        pdfFormConfig.setMinimumWidth(57);
         String dateBlankColumnLStyles = pdfFormConfig.getStyles();
 
         String labelColumn = "<td " + labelColumnStyles + ">" + escape(dateFieldLabel) +" (dd/mm/yyyy)"+ "</td>";
@@ -231,7 +235,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);
@@ -257,7 +261,7 @@ public class BahmniPDFFormImpl implements BahmniPDFForm {
         pdfFormConfig.setWidth(100);
         String TableStyles = pdfFormConfig.getStyles();
 
-        pdfFormConfig.setWidth(35);
+        pdfFormConfig.setWidth(LABEL_COLUMN_WIDTH);
         String labelColumnStyles = pdfFormConfig.getStyles();
 
         pdfFormConfig.setWidth(5);

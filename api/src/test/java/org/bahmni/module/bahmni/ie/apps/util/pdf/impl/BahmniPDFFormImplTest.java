@@ -327,6 +327,30 @@ public class BahmniPDFFormImplTest {
     }
 
     @Test
+    public void shouldNotWrapALongDateTimeFieldLabelOntoTwoLines() throws IOException {
+        // Regression test for a review finding: Noto Sans' slightly wider average glyph metrics than the
+        // pre-migration font caused this exact label (with its "(dd/mm/yyyy)" suffix) to wrap in the fixed-width
+        // label column, where the old renderer kept it on one line. Wrapping breaks up the contiguous text in
+        // extraction, so containsString on the full phrase also serves as the no-wrap assertion.
+        bahmniPDFForm.addDateTimeField("Next appointment");
+        String filename = bahmniPDFForm.create();
+
+        String textFromPage = textOfFirstPage(filename);
+
+        assertThat(textFromPage, containsString("Next appointment (dd/mm/yyyy)"));
+    }
+
+    @Test
+    public void shouldNotWrapALongDateFieldLabelOntoTwoLines() throws IOException {
+        bahmniPDFForm.addDateField("Next appointment");
+        String filename = bahmniPDFForm.create();
+
+        String textFromPage = textOfFirstPage(filename);
+
+        assertThat(textFromPage, containsString("Next appointment (dd/mm/yyyy)"));
+    }
+
+    @Test
     public void shouldUseBoldDevanagariFaceForHindiHeadings() throws IOException {
         bahmniPDFForm.setTitle(HINDI_TITLE);
         bahmniPDFForm.beginSection(HINDI_SECTION);
